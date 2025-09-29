@@ -159,6 +159,27 @@
             font-size: 1.4rem;
         }
 
+        .card-sentence {
+            margin-top: 15px;
+            padding-top: 15px;
+            border-top: 2px solid rgba(255, 255, 255, 0.3);
+            font-size: 1rem;
+            font-style: italic;
+            opacity: 0.9;
+        }
+
+        .card-front .card-sentence {
+            border-top: 2px solid rgba(0, 0, 0, 0.1);
+        }
+
+        .hidden-word {
+            background: #000;
+            color: transparent;
+            padding: 2px 8px;
+            border-radius: 4px;
+            user-select: none;
+        }
+
         .controls {
             display: flex;
             justify-content: center;
@@ -420,16 +441,18 @@
                     <ul>
                         <li><strong>Term → Definition:</strong> See the term, guess the definition</li>
                         <li><strong>Definition → Term:</strong> See the definition, guess the term</li>
-                        <li><strong>Spelling Mode:</strong> See the definition, type the term</li>
+                        <li><strong>Spelling Mode:</strong> See definition & example (with hidden word), type the term</li>
                     </ul>
                 </div>
                 
                 <div class="tutorial-column">
                     <h3>📝 Input Format</h3>
                     <ul>
+                        <li><strong>Basic:</strong> <code>Term: Definition</code></li>
+                        <li><strong>With example sentence:</strong> <code>Term: Definition; Example sentence</code></li>
                         <li>One term per line</li>
                         <li>Use colon (:) to separate term and definition</li>
-                        <li>Example: <code>Photosynthesis: Process plants use to make food</code></li>
+                        <li>Use semicolon (;) after definition to add example sentence</li>
                     </ul>
                     
                     <h3>✨ Features</h3>
@@ -448,9 +471,9 @@
                 <p><em>"Create 20 biology flashcards about photosynthesis in this format: Term: Definition"</em></p>
                 <p><em>"Generate Spanish vocabulary flashcards for beginners using: Spanish Word: English Translation"</em></p>
                 <div class="example-format">Example AI-generated format:<br>
-Mitochondria: The powerhouse of the cell<br>
+Mitochondria: The powerhouse of the cell; Mitochondria produce ATP for cellular energy<br>
 Chloroplast: Organelle where photosynthesis occurs<br>
-Nucleus: Control center of the cell</div>
+Nucleus: Control center of the cell; The nucleus contains the cell's genetic material</div>
             </div>
         </div>
 
@@ -458,14 +481,15 @@ Nucleus: Control center of the cell</div>
             <h2>Enter Your Terms and Definitions</h2>
             <p class="instructions">
                 Enter each term and definition on a new line, separated by a colon (:)<br>
+                <strong>Optional:</strong> Add a semicolon (;) after the definition to include an example sentence<br>
                 Example:<br>
-                Photosynthesis: The process by which plants make food using sunlight<br>
+                Photosynthesis: The process by which plants make food using sunlight; Plants use photosynthesis to convert sunlight into energy<br>
                 Mitosis: Cell division that produces two identical cells
             </p>
             <textarea 
                 class="input-area" 
                 id="termsInput" 
-                placeholder="Enter your terms here...&#10;&#10;Example:&#10;Photosynthesis: The process by which plants make food using sunlight&#10;Mitosis: Cell division that produces two identical cells&#10;DNA: Deoxyribonucleic acid, carries genetic information"
+                placeholder="Enter your terms here...&#10;&#10;Example:&#10;Photosynthesis: The process by which plants make food using sunlight; Plants use photosynthesis to convert sunlight into energy&#10;Mitosis: Cell division that produces two identical cells&#10;DNA: Deoxyribonucleic acid, carries genetic information; DNA contains the instructions for building proteins"
             ></textarea>
             <button class="create-btn" onclick="createFlashcards()">Create Flashcards</button>
         </div>
@@ -532,9 +556,22 @@ Nucleus: Control center of the cell</div>
                 const colonIndex = line.indexOf(':');
                 if (colonIndex > 0) {
                     const term = line.substring(0, colonIndex).trim();
-                    const definition = line.substring(colonIndex + 1).trim();
+                    const rest = line.substring(colonIndex + 1);
+                    
+                    // Check if there's a sentence (separated by semicolon)
+                    const semicolonIndex = rest.indexOf(';');
+                    let definition, sentence;
+                    
+                    if (semicolonIndex > 0) {
+                        definition = rest.substring(0, semicolonIndex).trim();
+                        sentence = rest.substring(semicolonIndex + 1).trim();
+                    } else {
+                        definition = rest.trim();
+                        sentence = null;
+                    }
+                    
                     if (term && definition) {
-                        flashcards.push({ term, definition });
+                        flashcards.push({ term, definition, sentence });
                     }
                 }
             }
@@ -562,24 +599,38 @@ Nucleus: Control center of the cell</div>
             const spellingContainer = document.getElementById('spellingContainer');
             const spellingInput = document.getElementById('spellingInput');
 
-            // Reset flip state and animations
+            // Check if card was flipped
+            const wasFlipped = cardElement.classList.contains('flipped');
+            
+            // Reset flip state and animations immediately
             cardElement.classList.remove('flipped', 'shake', 'incorrect');
             spellingInput.classList.remove('correct', 'incorrect');
             spellingInput.value = '';
 
+            // Update front content immediately
             if (studyMode === 'term') {
-                frontContent.textContent = card.term;
-                backContent.textContent = card.definition;
+                frontContent.innerHTML = card.term;
                 spellingContainer.style.display = 'none';
             } else if (studyMode === 'definition') {
-                frontContent.textContent = card.definition;
-                backContent.textContent = card.term;
+                frontContent.innerHTML = card.definition + (card.sentence ? `<div class="card-sentence">${card.sentence}</div>` : '');
                 spellingContainer.style.display = 'none';
             } else if (studyMode === 'spelling') {
-                frontContent.textContent = card.definition;
-                backContent.textContent = card.term;
+                let sentenceDisplay = '';
+                if (card.sentence) {
+                    sentenceDisplay = `<div class="card-sentence">${hideWordInSentence(card.sentence, card.term)}</div>`;
+                }
+                frontContent.innerHTML = card.definition + sentenceDisplay;
                 spellingContainer.style.display = 'block';
                 setTimeout(() => spellingInput.focus(), 100);
+            }
+
+            // Update back content - wait if card was flipped
+            if (wasFlipped) {
+                setTimeout(() => {
+                    updateBackContent(card, backContent);
+                }, 600); // Wait for flip animation
+            } else {
+                updateBackContent(card, backContent);
             }
 
             counter.textContent = `Card ${currentCardIndex + 1} of ${flashcards.length}`;
@@ -587,6 +638,42 @@ Nucleus: Control center of the cell</div>
             // Update button states
             document.getElementById('prevBtn').disabled = currentCardIndex === 0;
             document.getElementById('nextBtn').disabled = currentCardIndex === flashcards.length - 1;
+        }
+
+        function updateBackContent(card, backContent) {
+            if (studyMode === 'term') {
+                backContent.innerHTML = card.definition + (card.sentence ? `<div class="card-sentence">${card.sentence}</div>` : '');
+            } else if (studyMode === 'definition' || studyMode === 'spelling') {
+                backContent.innerHTML = card.term;
+            }
+        }
+
+        function updateCardContent(card, frontContent, backContent, spellingContainer, spellingInput) {
+            if (studyMode === 'term') {
+                frontContent.innerHTML = card.term;
+                backContent.innerHTML = card.definition + (card.sentence ? `<div class="card-sentence">${card.sentence}</div>` : '');
+                spellingContainer.style.display = 'none';
+            } else if (studyMode === 'definition') {
+                frontContent.innerHTML = card.definition + (card.sentence ? `<div class="card-sentence">${card.sentence}</div>` : '');
+                backContent.innerHTML = card.term;
+                spellingContainer.style.display = 'none';
+            } else if (studyMode === 'spelling') {
+                let sentenceDisplay = '';
+                if (card.sentence) {
+                    // Hide the term in the sentence
+                    sentenceDisplay = `<div class="card-sentence">${hideWordInSentence(card.sentence, card.term)}</div>`;
+                }
+                frontContent.innerHTML = card.definition + sentenceDisplay;
+                backContent.innerHTML = card.term;
+                spellingContainer.style.display = 'block';
+                setTimeout(() => spellingInput.focus(), 100);
+            }
+        }
+
+        function hideWordInSentence(sentence, term) {
+            // Create a case-insensitive regex to find the term
+            const regex = new RegExp(`\\b${term}\\b`, 'gi');
+            return sentence.replace(regex, match => `<span class="hidden-word">${match}</span>`);
         }
 
         function flipCard() {
